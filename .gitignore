@@ -1,0 +1,5 @@
+*.tpz
+*.tmp
+.DS_Store
+cozy_cafe/.godot/
+.claude/
