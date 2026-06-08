@@ -76,6 +76,8 @@ func lose(amount: float) -> void:
 	_flash_color = GameConfig.COLOR_TORII
 	_flash_t = 1.0
 	reputation_changed.emit(value, max_value)
+	if value <= 0.0:
+		game_over.emit()
 
 func get_ratio() -> float:
 	return value / max_value

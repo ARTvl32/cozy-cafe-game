@@ -6,7 +6,6 @@ extends Node2D
 var _day_index: int = 0
 var _slide: int = 0
 var _slides: Array[Dictionary] = []
-var _time: float = 0.0
 var _slide_t: float = 0.0
 var _btn_next: Button
 var _btn_skip: Button
@@ -139,9 +138,9 @@ func _input(event: InputEvent) -> void:
 			_start_game()
 
 func _process(delta: float) -> void:
-	_time += delta
 	_slide_t += delta
-	queue_redraw()
+	if _slide_t < 0.25:
+		queue_redraw()
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), GameConfig.COLOR_WASHI.lerp(GameConfig.COLOR_SAKURA, 0.15))
@@ -152,18 +151,17 @@ func _draw() -> void:
 
 func _draw_deco() -> void:
 	for i in 12:
-		var t: float = fmod(_time * 0.4 + float(i) * 0.8, 1.0)
-		var px: float = float(i) * 107.0 + sin(_time * 0.3 + float(i)) * 30.0
-		var py: float = t * 750.0 - 30.0
+		var px: float = float(i) * 107.0 + sin(float(i) * 1.3) * 30.0
+		var py: float = 80.0 + float(i % 4) * 160.0
 		var sz: float = 5.0 + float(i % 3) * 3.0
+		var rot: float = float(i) * 0.55
 		var pts := PackedVector2Array()
-		var rot: float = _time + float(i)
 		for j in 5:
 			var a: float = rot + TAU * float(j) / 5.0
-			pts.append(Vector2(px + cos(a)*sz, py + sin(a)*sz*0.5))
-		draw_colored_polygon(pts, GameConfig.COLOR_SAKURA.lerp(Color(1,1,1), 0.3))
+			pts.append(Vector2(px + cos(a) * sz, py + sin(a) * sz * 0.5))
+		draw_colored_polygon(pts, GameConfig.COLOR_SAKURA.lerp(Color(1, 1, 1), 0.3))
 	DrawUtils.draw_cup(self, Vector2(80, 660), GameConfig.COLOR_MATCHA, 1.2)
-	DrawUtils.draw_cup(self, Vector2(1200, 660), GameConfig.COLOR_TORII.lerp(Color(0.8,0.5,0.2),0.5), 1.2)
+	DrawUtils.draw_cup(self, Vector2(1200, 660), GameConfig.COLOR_TORII.lerp(Color(0.8, 0.5, 0.2), 0.5), 1.2)
 
 func _draw_panel() -> void:
 	if _slides.is_empty() or _slide >= _slides.size():
@@ -220,8 +218,7 @@ func _draw_demo() -> void:
 			_demo_menu()
 
 func _demo_barista() -> void:
-	var phase: float = _time * 3.0
-	DrawUtils.draw_barista(self, Vector2(1030, 430), phase)
+	DrawUtils.draw_barista(self, Vector2(1030, 430), 0.0)
 	draw_string(ThemeDB.fallback_font, Vector2(900, 500),
 			"Kaito — seu barista", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameConfig.COLOR_WASHI)
 	draw_rect(Rect2(890, 155, 260, 70), Color(1,1,1,0.95))
@@ -269,7 +266,7 @@ func _demo_rep() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(bx, by - 10),
 			"Barra de Reputação:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameConfig.COLOR_WASHI)
 	draw_rect(Rect2(bx, by, bar_w, bar_h), Color(0.2, 0.1, 0.1))
-	var fill_ratio: float = 0.5 + sin(_time * 0.8) * 0.2
+	var fill_ratio: float = 0.65
 	var fc: Color = GameConfig.COLOR_MATCHA if fill_ratio > 0.5 \
 			else (GameConfig.COLOR_GOLD if fill_ratio > 0.3 else GameConfig.COLOR_TORII)
 	draw_rect(Rect2(bx, by, bar_w * fill_ratio, bar_h), fc)
@@ -311,8 +308,8 @@ func _demo_queue() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GameConfig.COLOR_WASHI)
 
 func _demo_timer() -> void:
-	var pulse: float = 0.5 + sin(_time * 4.0) * 0.5
-	var tc: Color = GameConfig.COLOR_TORII.lerp(Color(1,0.3,0.2), pulse)
+	var pulse: float = 0.8
+	var tc: Color = GameConfig.COLOR_TORII.lerp(Color(1, 0.3, 0.2), pulse)
 	draw_arc(Vector2(1030, 300), 55, -PI*0.5, -PI*0.5+TAU*0.2, 30, Color(0.3,0.3,0.3,0.4), 10)
 	draw_arc(Vector2(1030, 300), 55, -PI*0.5, -PI*0.5+TAU*0.2, 30, tc, 10)
 	draw_string(ThemeDB.fallback_font, Vector2(985, 310), "20%",
@@ -360,8 +357,7 @@ func _demo_menu() -> void:
 		var steps: Array = recipe.get("steps", [])
 
 		# Fundo do card com animação de hover suave
-		var card_color: Color = GameConfig.COLOR_WASHI.lerp(
-				GameConfig.COLOR_SAKURA, 0.08 + sin(_time * 1.2 + float(i)) * 0.04)
+		var card_color: Color = GameConfig.COLOR_WASHI.lerp(GameConfig.COLOR_SAKURA, 0.08)
 		draw_rect(Rect2(rx, ry, card_w, card_h), card_color)
 		draw_rect(Rect2(rx, ry, card_w, card_h), GameConfig.COLOR_WOOD, false, 2.0)
 		# Barra de cor no topo do card

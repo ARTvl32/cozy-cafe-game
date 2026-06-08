@@ -10,6 +10,7 @@ const CARD_MARGIN := 30.0
 func _ready() -> void:
 	_build_cards()
 	_build_back_button()
+	_build_shop_button()
 
 func _build_cards() -> void:
 	var total := GameConfig.DAYS.size()
@@ -42,6 +43,23 @@ func _build_back_button() -> void:
 	btn.pressed.connect(func():
 		AudioManager.play_sfx("click")
 		get_tree().change_scene_to_file("res://scenes/MenuPrincipal.tscn"))
+
+func _build_shop_button() -> void:
+	var btn := Button.new()
+	btn.text = "Loja  ¥"
+	btn.size = Vector2(140, 44)
+	btn.position = Vector2(1110, 30)
+	var style := StyleBoxFlat.new()
+	style.bg_color = GameConfig.COLOR_GOLD
+	style.corner_radius_top_left = 8; style.corner_radius_top_right = 8
+	style.corner_radius_bottom_left = 8; style.corner_radius_bottom_right = 8
+	btn.add_theme_stylebox_override("normal", style)
+	btn.add_theme_color_override("font_color", GameConfig.COLOR_DARK)
+	btn.add_theme_font_size_override("font_size", 18)
+	add_child(btn)
+	btn.pressed.connect(func():
+		AudioManager.play_sfx("click")
+		get_tree().change_scene_to_file("res://scenes/Loja.tscn"))
 
 func _process(delta: float) -> void:
 	_time += delta

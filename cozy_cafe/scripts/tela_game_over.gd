@@ -35,8 +35,8 @@ func _draw() -> void:
 	DrawUtils.draw_customer(self, Vector2(1100,500), Color(0.80,0.75,0.70), Color(0.3,0.25,0.2), "anxious", 1.3)
 
 func _build_buttons() -> void:
-	var labels: Array[String] = ["Tentar Novamente", "Selecionar Fase", "Menu Principal"]
-	var colors: Array[Color] = [GameConfig.COLOR_TORII, GameConfig.COLOR_WOOD, Color(0.4,0.4,0.4)]
+	var labels: Array[String] = ["Tentar Novamente", "Selecionar Fase", "Menu Principal", "Sair do Jogo"]
+	var colors: Array[Color] = [GameConfig.COLOR_TORII, GameConfig.COLOR_WOOD, Color(0.4,0.4,0.4), Color(0.25,0.25,0.25)]
 	for i in labels.size():
 		var btn := Button.new()
 		btn.text = labels[i]
@@ -56,8 +56,10 @@ func _btn_pressed(label: String) -> void:
 	AudioManager.play_sfx("click")
 	match label:
 		"Tentar Novamente":
-			get_tree().change_scene_to_file("res://scenes/Tutorial.tscn")
+			get_tree().change_scene_to_file("res://scenes/Gameplay.tscn")
 		"Selecionar Fase":
 			get_tree().change_scene_to_file("res://scenes/SelecaoDeFase.tscn")
 		"Menu Principal":
 			get_tree().change_scene_to_file("res://scenes/MenuPrincipal.tscn")
+		"Sair do Jogo":
+			get_tree().quit()

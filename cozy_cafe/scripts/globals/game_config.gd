@@ -10,6 +10,26 @@ const COLOR_DARK        := Color(0.15, 0.12, 0.10)   # escuro quente
 const COLOR_GOLD        := Color(1.00, 0.85, 0.30)   # moeda dourada
 const COLOR_SKY         := Color(0.53, 0.81, 0.98)   # céu
 
+const DAY_WALL_TINTS := [
+	Color(0.96, 0.93, 0.86),   # Dia 1 — manhã, washi neutro
+	Color(0.94, 0.94, 0.92),   # Dia 2 — meio-dia, levemente mais frio
+	Color(0.98, 0.92, 0.80),   # Dia 3 — tarde, âmbar quente
+	Color(0.96, 0.87, 0.78),   # Dia 4 — rush hour, laranja avermelhado
+]
+const DAY_SKY_COLORS := [
+	Color(0.53, 0.81, 0.98),   # Dia 1 — manhã, azul claro
+	Color(0.42, 0.72, 0.98),   # Dia 2 — meio-dia, azul vivo
+	Color(0.95, 0.75, 0.45),   # Dia 3 — tarde, céu âmbar
+	Color(0.88, 0.42, 0.22),   # Dia 4 — rush hour, pôr do sol
+]
+const DAY_FLOOR_TINTS := [
+	Color(0.65, 0.53, 0.39),   # Dia 1
+	Color(0.60, 0.52, 0.42),   # Dia 2
+	Color(0.68, 0.50, 0.32),   # Dia 3
+	Color(0.62, 0.40, 0.28),   # Dia 4 — mais escuro, atmosfera intensa
+]
+const DAY_PERIODS := ["Manhã ☀", "Meio-dia ☀☀", "Tarde 🌇", "Rush Hour 🔥"]
+
 # ── Configurações de dias ──────────────────────────────────────────────────
 const DAYS := [
 	{   # Dia 1 — Tutorial: 1 cliente de cada vez, 1 ingrediente, timer folgado

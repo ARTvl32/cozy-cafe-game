@@ -15,6 +15,7 @@ var _day_timer: float = 0.0
 var _coins: int = 0
 var _is_over: bool = false
 var _is_paused: bool = false
+var _extra_client_timer: float = 0.0
 
 var _shelf_ingredients: Array[Dictionary] = []
 const SHELF_Y: float = 295.0
@@ -27,12 +28,14 @@ var _feedback_color: Color = Color.WHITE
 var _particles: Array[Dictionary] = []
 var _time: float = 0.0
 var _show_manual: bool = false
+var _pause_buttons: Array[Button] = []
 
 func _ready() -> void:
 	var day_idx: int = GameState.current_day
 	_day_config = GameConfig.DAYS[day_idx]
 	_day_timer = float(_day_config.get("duration", 90.0))
 	_build_shelf(day_idx)
+	_apply_boosts()
 	_setup_subsystems()
 
 func _build_shelf(day_idx: int) -> void:
@@ -51,6 +54,17 @@ func _build_shelf(day_idx: int) -> void:
 			})
 			i += 1
 
+func _apply_boosts() -> void:
+	var boosts := GameState.consume_boosts()
+	_day_timer += float(boosts.get("extra_duration", 0.0))
+	_extra_client_timer = float(boosts.get("extra_timer", 0.0))
+	var extra_rep: float = float(boosts.get("extra_rep", 0.0))
+	if extra_rep > 0.0:
+		# rep_bar ainda não existe aqui; guarda para aplicar após criar o nó
+		_pending_rep_boost = extra_rep
+
+var _pending_rep_boost: float = 0.0
+
 func _setup_subsystems() -> void:
 	_order_system = Node.new()
 	_order_system.set_script(_OrderSystemScript)
@@ -64,6 +78,9 @@ func _setup_subsystems() -> void:
 	add_child(_rep_bar)
 	_rep_bar.position = Vector2(460, 22)
 	_rep_bar.game_over.connect(_on_game_over)
+	if _pending_rep_boost > 0.0:
+		_rep_bar.gain(_pending_rep_boost)
+		_pending_rep_boost = 0.0
 
 	_barista = Node2D.new()
 	_barista.set_script(_BaristaScript)
@@ -72,29 +89,28 @@ func _setup_subsystems() -> void:
 	_queue_manager = Node.new()
 	_queue_manager.set_script(_QueueManagerScript)
 	add_child(_queue_manager)
-	_queue_manager.setup(_day_config, _order_system, self)
+	_queue_manager.setup(_day_config, _order_system, self, _extra_client_timer)
 	_queue_manager.customer_served.connect(_on_customer_served)
 	_queue_manager.customer_left_angry.connect(_on_customer_angry)
 
 func _process(delta: float) -> void:
-	if _is_paused or _is_over:
-		return
-	_time += delta
-	_day_timer -= delta
-	if _day_timer <= 0.0:
-		_day_timer = 0.0
-		_is_over = true
-		_queue_manager.stop()
-		get_tree().create_timer(1.0).timeout.connect(
-			func() -> void: _go_to_result(_rep_bar.get_ratio() >= float(_day_config.get("win_reputation", 0.7)))
-		)
-	if _feedback_t > 0.0:
-		_feedback_t -= delta * 1.5
-	for p: Dictionary in _particles:
-		p["x"] = float(p["x"]) + float(p.get("vx", 0.0)) * delta
-		p["y"] = float(p["y"]) + (float(p.get("vy", -80.0)) + 60.0) * delta
-		p["life"] = float(p["life"]) - delta
-	_particles = _particles.filter(func(p: Dictionary) -> bool: return float(p["life"]) > 0.0)
+	if not _is_paused and not _is_over:
+		_time += delta
+		_day_timer -= delta
+		if _day_timer <= 0.0:
+			_day_timer = 0.0
+			_is_over = true
+			_queue_manager.stop()
+			get_tree().create_timer(1.0).timeout.connect(
+				func() -> void: _go_to_result(_rep_bar.get_ratio() >= float(_day_config.get("win_reputation", 0.7)))
+			)
+		if _feedback_t > 0.0:
+			_feedback_t -= delta * 1.5
+		for p: Dictionary in _particles:
+			p["x"] = float(p["x"]) + float(p.get("vx", 0.0)) * delta
+			p["y"] = float(p["y"]) + (float(p.get("vy", -80.0)) + 60.0) * delta
+			p["life"] = float(p["life"]) - delta
+		_particles = _particles.filter(func(p: Dictionary) -> bool: return float(p["life"]) > 0.0)
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -106,6 +122,8 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 		else:
 			_toggle_pause()
+		return
+	if _is_paused:
 		return
 	if event is InputEventMouseButton and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
@@ -226,7 +244,55 @@ func _show_feedback(msg: String, color: Color) -> void:
 
 func _toggle_pause() -> void:
 	_is_paused = !_is_paused
-	get_tree().paused = _is_paused
+	var show := not _is_paused
+	if _barista:
+		_barista.visible = show
+	if _queue_manager:
+		for c in _queue_manager._customers:
+			if is_instance_valid(c):
+				c.visible = show
+	if _is_paused:
+		_build_pause_buttons()
+	else:
+		_remove_pause_buttons()
+	queue_redraw()
+
+func _build_pause_buttons() -> void:
+	var labels: Array[String] = ["Continuar", "Selecionar Fase", "Menu Principal"]
+	var colors: Array[Color] = [GameConfig.COLOR_MATCHA, GameConfig.COLOR_WOOD, Color(0.4, 0.4, 0.4)]
+	for i in labels.size():
+		var btn := Button.new()
+		btn.text = labels[i]
+		btn.size = Vector2(250, 52)
+		btn.position = Vector2(515, 370 + i * 66)
+		var style := StyleBoxFlat.new()
+		style.bg_color = colors[i]
+		style.corner_radius_top_left = 10; style.corner_radius_top_right = 10
+		style.corner_radius_bottom_left = 10; style.corner_radius_bottom_right = 10
+		btn.add_theme_stylebox_override("normal", style)
+		btn.add_theme_color_override("font_color", GameConfig.COLOR_WASHI)
+		btn.add_theme_font_size_override("font_size", 20)
+		add_child(btn)
+		_pause_buttons.append(btn)
+		btn.pressed.connect(_on_pause_btn.bind(labels[i]))
+
+func _remove_pause_buttons() -> void:
+	for btn in _pause_buttons:
+		if is_instance_valid(btn):
+			btn.queue_free()
+	_pause_buttons.clear()
+
+func _on_pause_btn(label: String) -> void:
+	AudioManager.play_sfx("click")
+	match label:
+		"Continuar":
+			_toggle_pause()
+		"Selecionar Fase":
+			_remove_pause_buttons()
+			get_tree().change_scene_to_file("res://scenes/SelecaoDeFase.tscn")
+		"Menu Principal":
+			_remove_pause_buttons()
+			get_tree().change_scene_to_file("res://scenes/MenuPrincipal.tscn")
 
 # ── DRAW ───────────────────────────────────────────────────────────────────
 func _draw() -> void:
@@ -242,19 +308,25 @@ func _draw() -> void:
 		_draw_pause_overlay()
 
 func _draw_bg() -> void:
+	var di: int = clampi(int(_day_config.get("day", 1)) - 1, 0, 3)
+	var wall_color: Color = GameConfig.DAY_WALL_TINTS[di]
+	var floor_color: Color = GameConfig.DAY_FLOOR_TINTS[di]
 	# Parede / papel shoji
-	draw_rect(Rect2(0, 0, 1280, 370), Color(0.96, 0.93, 0.86))
+	draw_rect(Rect2(0, 0, 1280, 370), wall_color)
+	var grid_col: Color = wall_color.darkened(0.18)
+	grid_col.a = 0.3
 	for x in range(0, 1280, 120):
-		draw_line(Vector2(x, 0), Vector2(x, 370), Color(0.75, 0.70, 0.60, 0.3), 1.5)
+		draw_line(Vector2(x, 0), Vector2(x, 370), grid_col, 1.5)
 	for y in range(0, 370, 80):
-		draw_line(Vector2(0, y), Vector2(1280, y), Color(0.75, 0.70, 0.60, 0.3), 1.5)
+		draw_line(Vector2(0, y), Vector2(1280, y), grid_col, 1.5)
 	# Decoração prateleira de fundo
 	draw_rect(Rect2(20, 75, 190, 10), GameConfig.COLOR_WOOD)
 	DrawUtils.draw_cup(self, Vector2(55, 68), GameConfig.COLOR_MATCHA, 0.65)
 	DrawUtils.draw_cup(self, Vector2(100, 68), GameConfig.COLOR_TORII.lerp(Color(0.7,0.4,0.2),0.5), 0.65)
 	DrawUtils.draw_cup(self, Vector2(145, 68), Color(0.5, 0.4, 0.9, 0.8), 0.65)
 	# Janela
-	draw_rect(Rect2(990, 25, 240, 180), GameConfig.COLOR_SKY.lerp(Color(1,1,1), 0.3))
+	var sky_color: Color = GameConfig.DAY_SKY_COLORS[di].lerp(Color(1, 1, 1), 0.3)
+	draw_rect(Rect2(990, 25, 240, 180), sky_color)
 	draw_rect(Rect2(990, 25, 240, 180), GameConfig.COLOR_WOOD, false, 3)
 	draw_line(Vector2(1110, 25), Vector2(1110, 205), GameConfig.COLOR_WOOD, 3)
 	draw_line(Vector2(990, 115), Vector2(1230, 115), GameConfig.COLOR_WOOD, 3)
@@ -267,11 +339,12 @@ func _draw_bg() -> void:
 	# Planta decorativa
 	_draw_plant(Vector2(1230, 310))
 	# Chão (área de fila dos clientes)
-	draw_rect(Rect2(0, 370, 1280, 350), Color(0.65, 0.53, 0.39))
+	draw_rect(Rect2(0, 370, 1280, 350), floor_color)
+	var floor_grid: Color = floor_color.darkened(0.15)
 	for x in range(0, 1280, 160):
-		draw_line(Vector2(x, 370), Vector2(x, 720), Color(0.55, 0.44, 0.31, 0.5), 2)
+		draw_line(Vector2(x, 370), Vector2(x, 720), Color(floor_grid.r, floor_grid.g, floor_grid.b, 0.5), 2)
 	for y in range(370, 720, 80):
-		draw_line(Vector2(0, y), Vector2(1280, y), Color(0.55, 0.44, 0.31, 0.4), 1.5)
+		draw_line(Vector2(0, y), Vector2(1280, y), Color(floor_grid.r, floor_grid.g, floor_grid.b, 0.4), 1.5)
 	# Label da área de fila
 	draw_string(ThemeDB.fallback_font, Vector2(20, 710),
 			"← Clique no cliente para selecioná-lo",
@@ -371,11 +444,15 @@ func _draw_hud() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(225, 33),
 			"¥", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GameConfig.COLOR_DARK)
 	draw_string(ThemeDB.fallback_font, Vector2(248, 38),
-			str(_coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GameConfig.COLOR_WASHI)
-	# Dia
-	draw_string(ThemeDB.fallback_font, Vector2(330, 38),
+			str(GameState.coins + _coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GameConfig.COLOR_WASHI)
+	# Dia + período
+	var di_hud: int = clampi(int(_day_config.get("day", 1)) - 1, 0, 3)
+	draw_string(ThemeDB.fallback_font, Vector2(330, 30),
 			"Dia %d" % (GameState.current_day + 1),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameConfig.COLOR_WASHI)
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GameConfig.COLOR_WASHI)
+	draw_string(ThemeDB.fallback_font, Vector2(328, 48),
+			GameConfig.DAY_PERIODS[di_hud],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GameConfig.COLOR_GOLD.darkened(0.1))
 	# Botão Manual
 	var manual_active: bool = _show_manual
 	var manual_bg: Color = GameConfig.COLOR_GOLD if manual_active else GameConfig.COLOR_WOOD.lightened(0.1)
@@ -405,13 +482,17 @@ func _draw_particles() -> void:
 		draw_circle(Vector2(float(p["x"]), float(p["y"])), sz, col)
 
 func _draw_pause_overlay() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(440, 270, 400, 180), GameConfig.COLOR_WASHI)
-	draw_rect(Rect2(440, 270, 400, 180), GameConfig.COLOR_DARK, false, 2)
-	draw_string(ThemeDB.fallback_font, Vector2(590, 345),
-			"PAUSA", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, GameConfig.COLOR_DARK)
-	draw_string(ThemeDB.fallback_font, Vector2(490, 390),
-			"ESC para continuar", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GameConfig.COLOR_DARK)
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.55))
+	# Painel central
+	draw_rect(Rect2(430, 240, 420, 320), GameConfig.COLOR_WASHI)
+	draw_rect(Rect2(430, 240, 420, 320), GameConfig.COLOR_WOOD, false, 3)
+	draw_rect(Rect2(430, 240, 420, 10), GameConfig.COLOR_MATCHA)
+	# Título
+	draw_string(ThemeDB.fallback_font, Vector2(555, 300),
+			"— PAUSA —", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, GameConfig.COLOR_DARK)
+	draw_string(ThemeDB.fallback_font, Vector2(493, 335),
+			"Dia %d  •  ESC para continuar" % (GameState.current_day + 1),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GameConfig.COLOR_WOOD)
 
 func _draw_manual_overlay() -> void:
 	# Fundo escurecido

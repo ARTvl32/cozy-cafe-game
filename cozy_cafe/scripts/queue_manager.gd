@@ -18,13 +18,16 @@ var is_active: bool = false
 
 const CUSTOMER_SCRIPT = preload("res://scripts/customer.gd")
 
-func setup(day_cfg: Dictionary, order_sys: Node, parent: Node2D) -> void:
+var _extra_timer: float = 0.0
+
+func setup(day_cfg: Dictionary, order_sys: Node, parent: Node2D, extra_timer: float = 0.0) -> void:
 	_day_config = day_cfg
 	_day_index = GameState.current_day
 	_order_system = order_sys
 	_parent_node = parent
 	_spawn_timer = 2.0
 	_total_spawned = 0
+	_extra_timer = extra_timer
 	is_active = true
 
 func _process(delta: float) -> void:
@@ -43,7 +46,7 @@ func _spawn_customer() -> void:
 	var data: Dictionary = (GameConfig.CUSTOMERS[randi() % GameConfig.CUSTOMERS.size()] as Dictionary).duplicate()
 	var recipe: Dictionary = _order_system.pick_recipe_for_day(_day_index)
 	var slot: int = _customers.size()
-	c.setup(_next_id, data, recipe, float(_day_config.get("timer_per_customer", 20.0)), slot)
+	c.setup(_next_id, data, recipe, float(_day_config.get("timer_per_customer", 20.0)) + _extra_timer, slot)
 	c.timer_expired.connect(_on_timer_expired)
 	_parent_node.add_child(c)
 	_customers.append(c)

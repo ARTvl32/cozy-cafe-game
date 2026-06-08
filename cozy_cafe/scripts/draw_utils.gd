@@ -116,7 +116,7 @@ static func draw_order_balloon(ci: CanvasItem, pos: Vector2,
 		steps: Array, current_step: int, recipe_name: String = "") -> void:
 	if steps.is_empty():
 		return
-	var cfg = Engine.get_singleton("GameConfig")
+	var cfg := GameConfig
 	var n: int = steps.size()
 
 	# Largura mínima para caber o nome da receita (aprox 10px por char)

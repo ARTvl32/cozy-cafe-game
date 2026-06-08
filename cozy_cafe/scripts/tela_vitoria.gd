@@ -78,11 +78,12 @@ func _build_buttons() -> void:
 		labels.append("Próximo Dia");  colors.append(GameConfig.COLOR_MATCHA)
 	labels.append("Selecionar Fase"); colors.append(GameConfig.COLOR_WOOD)
 	labels.append("Menu Principal");  colors.append(Color(0.5, 0.5, 0.5))
+	labels.append("Sair do Jogo");    colors.append(Color(0.25, 0.25, 0.25))
 	for i in labels.size():
 		var btn := Button.new()
 		btn.text = labels[i]
 		btn.size = Vector2(220, 50)
-		btn.position = Vector2(530, 490 + i * 64)
+		btn.position = Vector2(530, 455 + i * 58)
 		var style := StyleBoxFlat.new()
 		style.bg_color = colors[i]
 		style.corner_radius_top_left = 10; style.corner_radius_top_right = 10
@@ -103,3 +104,5 @@ func _btn_pressed(label: String) -> void:
 			get_tree().change_scene_to_file("res://scenes/SelecaoDeFase.tscn")
 		"Menu Principal":
 			get_tree().change_scene_to_file("res://scenes/MenuPrincipal.tscn")
+		"Sair do Jogo":
+			get_tree().quit()
